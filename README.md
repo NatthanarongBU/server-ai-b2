@@ -45,7 +45,42 @@ server-ai/
 - Docker 20.10+
 - Docker Compose 1.29+
 
+### Raspberry Pi 5
+- **Hardware**: Raspberry Pi 5 (4GB or 8GB RAM recommended)
+- **OS**: Raspberry Pi OS 64-bit (Bookworm or later)
+- **Storage**: 32GB+ microSD card (Class 10 or better)
+- **Cooling**: Active cooling recommended for AI workloads
+- **Network**: Ethernet connection recommended
+- See **[RASPBERRY_PI_DEPLOYMENT.md](RASPBERRY_PI_DEPLOYMENT.md)** for complete setup guide
+
 ## Quick Start
+
+### Raspberry Pi 5 Deployment
+
+**For Raspberry Pi 5 users**, see the dedicated deployment guide:
+📘 **[RASPBERRY_PI_DEPLOYMENT.md](RASPBERRY_PI_DEPLOYMENT.md)** - Complete step-by-step guide for ARM64 deployment
+
+Quick start on Raspberry Pi 5:
+```bash
+# Clone repository
+git clone <repository-url> ai-video-server
+cd ai-video-server
+
+# Configure environment
+cp .env.example .env
+nano .env  # Edit configuration
+
+# Start with optimized script
+chmod +x start-rpi.sh
+./start-rpi.sh
+```
+
+The Docker configuration has been optimized for Raspberry Pi 5 with:
+- ARM64-compatible Python packages
+- CPU-only PyTorch (optimized for ARM)
+- opencv-python-headless (lightweight)
+- Resource limits tailored for RPi5
+- Multi-threaded optimization
 
 ### Method 1: Docker (Recommended)
 

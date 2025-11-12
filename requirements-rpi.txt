@@ -1,0 +1,34 @@
+# FastAPI and server
+fastapi==0.109.0
+uvicorn[standard]==0.27.0
+python-multipart==0.0.6
+python-dotenv==1.0.0
+
+# Authentication
+python-jose[cryptography]==3.3.0
+passlib[bcrypt]==1.7.4
+pydantic[email]==2.5.3
+pydantic-settings==2.1.0
+
+# WebSocket and async
+websockets==12.0
+aiofiles==23.2.1
+
+# Computer Vision and ML - ARM64 optimized versions
+# Note: numpy is installed first in Dockerfile
+# opencv-python-headless is used instead of opencv-python (no GUI dependencies)
+# torch and torchvision are installed from CPU-only wheels in Dockerfile
+# ultralytics is installed separately in Dockerfile
+
+# Data processing
+pandas==2.1.4
+scipy==1.11.4
+
+# Image processing
+Pillow==10.2.0
+
+# Logging and monitoring
+loguru==0.7.2
+
+# Additional runtime dependencies
+requests>=2.31.0

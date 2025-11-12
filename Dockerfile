@@ -1,34 +1,90 @@
-# Multi-stage build for optimized production image
-FROM python:3.10-slim as builder
+# Multi-stage build optimized for ARM64 (Raspberry Pi 5)
+FROM python:3.10-slim-bookworm as builder
+
+# Set platform explicitly (important for cross-compilation)
+ARG TARGETPLATFORM
+ARG BUILDPLATFORM
 
 # Install system dependencies for building
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
     gcc \
     g++ \
+    cmake \
+    pkg-config \
+    libopenblas-dev \
+    liblapack-dev \
+    gfortran \
+    libhdf5-dev \
+    libatlas-base-dev \
+    libjpeg-dev \
+    libpng-dev \
+    libtiff-dev \
+    libavcodec-dev \
+    libavformat-dev \
+    libswscale-dev \
+    libv4l-dev \
+    libxvidcore-dev \
+    libx264-dev \
+    libgtk-3-dev \
+    libglib2.0-0 \
+    git \
+    wget \
     && rm -rf /var/lib/apt/lists/*
 
 # Create virtual environment
 RUN python -m venv /opt/venv
 ENV PATH="/opt/venv/bin:$PATH"
 
-# Copy requirements and install Python dependencies
+# Upgrade pip and install build tools
+RUN pip install --no-cache-dir --upgrade pip setuptools wheel
+
+# Copy requirements
 COPY requirements.txt .
-RUN pip install --no-cache-dir --upgrade pip && \
-    pip install --no-cache-dir -r requirements.txt
+
+# Install dependencies with ARM64 optimizations
+# Install numpy first (required for many packages)
+RUN pip install --no-cache-dir numpy==1.24.3
+
+# Install PyTorch for ARM64 (CPU-only, optimized for Raspberry Pi)
+RUN pip install --no-cache-dir \
+    torch==2.1.2 \
+    torchvision==0.16.2 \
+    --index-url https://download.pytorch.org/whl/cpu
+
+# Install opencv-python-headless (lighter weight, no GUI dependencies)
+RUN pip install --no-cache-dir opencv-python-headless==4.9.0.80
+
+# Install remaining requirements (excluding opencv-python, torch, torchvision, numpy)
+RUN grep -v "^opencv-python==" requirements.txt | \
+    grep -v "^opencv-contrib-python==" | \
+    grep -v "^torch==" | \
+    grep -v "^torchvision==" | \
+    grep -v "^numpy==" > requirements_filtered.txt && \
+    pip install --no-cache-dir -r requirements_filtered.txt
+
+# Install ultralytics separately (may need special handling)
+RUN pip install --no-cache-dir ultralytics==8.1.9
 
 
 # Production stage
-FROM python:3.10-slim
+FROM python:3.10-slim-bookworm
 
-# Install runtime dependencies
+# Install runtime dependencies (minimal for ARM64)
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    libgl1-mesa-glx \
+    libopenblas0 \
+    libgomp1 \
     libglib2.0-0 \
     libsm6 \
     libxext6 \
-    libxrender-dev \
-    libgomp1 \
+    libxrender1 \
+    libgl1 \
+    libavcodec59 \
+    libavformat59 \
+    libswscale6 \
+    libjpeg62-turbo \
+    libpng16-16 \
+    curl \
     && rm -rf /var/lib/apt/lists/*
 
 # Copy virtual environment from builder
@@ -44,17 +100,22 @@ COPY .env .env
 # Create necessary directories
 RUN mkdir -p logs data
 
-# Set environment variables
+# Set environment variables optimized for Raspberry Pi
 ENV PATH="/opt/venv/bin:$PATH" \
     PYTHONUNBUFFERED=1 \
-    PYTHONDONTWRITEBYTECODE=1
+    PYTHONDONTWRITEBYTECODE=1 \
+    OMP_NUM_THREADS=4 \
+    OPENBLAS_NUM_THREADS=4 \
+    MKL_NUM_THREADS=4 \
+    VECLIB_MAXIMUM_THREADS=4 \
+    NUMEXPR_NUM_THREADS=4
 
 # Expose port
 EXPOSE 8000
 
-# Health check
-HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
-    CMD python -c "import requests; requests.get('http://localhost:8000/health')" || exit 1
+# Health check (using curl instead of Python requests)
+HEALTHCHECK --interval=60s --timeout=10s --start-period=60s --retries=3 \
+    CMD curl -f http://localhost:8000/health || exit 1
 
-# Run application
-CMD ["python", "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# Run application with optimized settings for Raspberry Pi
+CMD ["python", "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "2"]
