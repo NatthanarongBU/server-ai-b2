@@ -1,35 +1,49 @@
 # Multi-stage build optimized for ARM64 (Raspberry Pi 5)
 FROM python:3.10-slim-bookworm as builder
 
-# Set platform explicitly (important for cross-compilation)
+# Set platform explicitly
 ARG TARGETPLATFORM
 ARG BUILDPLATFORM
 
-# Install system dependencies for building
+# Install system dependencies in smaller batches to avoid memory issues
+# Basic build tools
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
     gcc \
     g++ \
     cmake \
     pkg-config \
+    && rm -rf /var/lib/apt/lists/*
+
+# Math and optimization libraries
+RUN apt-get update && apt-get install -y --no-install-recommends \
     libopenblas-dev \
     liblapack-dev \
     gfortran \
-    libhdf5-dev \
     libatlas-base-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+# Image processing libraries
+RUN apt-get update && apt-get install -y --no-install-recommends \
     libjpeg-dev \
     libpng-dev \
     libtiff-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+# Video processing libraries
+RUN apt-get update && apt-get install -y --no-install-recommends \
     libavcodec-dev \
     libavformat-dev \
     libswscale-dev \
     libv4l-dev \
-    libxvidcore-dev \
-    libx264-dev \
-    libgtk-3-dev \
-    libglib2.0-0 \
+    && rm -rf /var/lib/apt/lists/*
+
+# Additional tools
+RUN apt-get update && apt-get install -y --no-install-recommends \
     git \
     wget \
+    libhdf5-dev \
+    libglib2.0-0 \
     && rm -rf /var/lib/apt/lists/*
 
 # Create virtual environment
@@ -42,7 +56,6 @@ RUN pip install --no-cache-dir --upgrade pip setuptools wheel
 # Copy requirements
 COPY requirements.txt .
 
-# Install dependencies with ARM64 optimizations
 # Install numpy first (required for many packages)
 RUN pip install --no-cache-dir numpy==1.24.3
 
@@ -55,16 +68,19 @@ RUN pip install --no-cache-dir \
 # Install opencv-python-headless (lighter weight, no GUI dependencies)
 RUN pip install --no-cache-dir opencv-python-headless==4.9.0.80
 
-# Install remaining requirements (excluding opencv-python, torch, torchvision, numpy)
+# Install remaining requirements (excluding already installed packages)
 RUN grep -v "^opencv-python==" requirements.txt | \
     grep -v "^opencv-contrib-python==" | \
     grep -v "^torch==" | \
     grep -v "^torchvision==" | \
     grep -v "^numpy==" > requirements_filtered.txt && \
-    pip install --no-cache-dir -r requirements_filtered.txt
+    pip install --no-cache-dir -r requirements_filtered.txt || \
+    (echo "Installing packages individually..." && \
+     cat requirements_filtered.txt | xargs -n 1 pip install --no-cache-dir || true)
 
-# Install ultralytics separately (may need special handling)
-RUN pip install --no-cache-dir ultralytics==8.1.9
+# Install ultralytics separately
+RUN pip install --no-cache-dir ultralytics==8.1.9 || \
+    pip install --no-cache-dir ultralytics
 
 
 # Production stage
@@ -78,7 +94,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libsm6 \
     libxext6 \
     libxrender1 \
-    libgl1 \
+    && rm -rf /var/lib/apt/lists/*
+
+# Additional runtime libraries
+RUN apt-get update && apt-get install -y --no-install-recommends \
     libavcodec59 \
     libavformat59 \
     libswscale6 \
